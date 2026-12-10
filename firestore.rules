@@ -954,6 +954,30 @@ service cloud.firestore {
     }
 
     // Phases 1-8 intentionally define no manual/composite indexes.
+    // Lumen transition: authenticated, current directors, immutable individual submissions.
+    function lumenMember() {
+      return active() && me().boardStatus in ['interim','confirmed','leave_of_absence'];
+    }
+    function lumenOpen() { return request.time < timestamp.date(2027, 1, 31) + duration.value(6, 'h'); }
+    match /lumen2027Votes/{uid} {
+      allow get: if founder() || (lumenMember() && request.auth.uid == uid);
+      allow list: if founder();
+      allow create: if lumenMember() && request.auth.uid == uid && lumenOpen()
+        && me().votingStatus == 'eligible' && cap('votes.cast')
+        && request.resource.data.keys().hasOnly(['choice','submittedAt'])
+        && request.resource.data.choice in ['approve','oppose','abstain']
+        && request.resource.data.submittedAt == request.time;
+      allow update, delete: if false;
+    }
+    match /lumen2027Membership/{uid} {
+      allow get: if founder() || (lumenMember() && request.auth.uid == uid);
+      allow list: if founder();
+      allow create: if lumenMember() && request.auth.uid == uid && lumenOpen()
+        && request.resource.data.keys().hasOnly(['choice','submittedAt'])
+        && request.resource.data.choice in ['continue','resign']
+        && request.resource.data.submittedAt == request.time;
+      allow update, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
