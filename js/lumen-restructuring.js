@@ -20,11 +20,24 @@ async function render(user) {
     const p = snap.data();
     if (run !== generation || !current(p)) return;
     panel.hidden = false;
-    add("p","REQUIRED BOARD ACTION").className="eyebrow";
-    add("h2","2027 Organizational Restructuring");
-    add("p","Decision deadline: January 30, 2027, 11:59 PM Central Time.");
-    add("p","The proposal establishes Lumen as the umbrella organization, restructures governance and bylaws, retains The Prayer Project as a prayer wall, and moves Beacon Scholars and other applicable initiatives under Lumen. Directors continuing service will be expected to participate in a subsequent vote to determine leadership positions.");
-    add("p","Your vote and membership decision are independent. Opposition does not constitute resignation. Contact the Founder directly to discuss the proposal or ask questions. Submitting a choice creates a permanent record; review it carefully.");
+    const hero=add("header","");hero.className="lumen-hero";
+    const intro=add("div","",hero);
+    add("p","REQUIRED BOARD ACTION · 2027",intro).className="eyebrow";
+    add("h2","2027 Organizational Restructuring",intro);
+    add("p","Lumen · Board decision center",intro).className="lumen-muted";
+    const due=add("div","",hero);due.className="lumen-deadline";
+    add("small","RESPONSE DEADLINE",due);add("strong","January 30, 2027",due);add("small","11:59 PM Central Time",due);
+    const summary=add("div","");summary.className="lumen-summary";
+    add("h3","What the proposal changes",summary);
+    const changes=add("div","",summary);changes.className="lumen-changes";
+    for(const [title,body] of [["Lumen","Umbrella organization and revised governance and bylaws."],["The Prayer Project","Continues as a dedicated prayer wall."],["Beacon Scholars","Moves under Lumen alongside other applicable initiatives."],["Board leadership","Continuing directors participate in a subsequent leadership election."]]){
+      const item=add("div","",changes);add("strong",title,item);add("p",body,item);
+    }
+    const progress=add("div","");progress.className="lumen-progress";progress.setAttribute("role","status");
+    const decisions=add("div","");decisions.className="lumen-decisions";
+    let completed=0, required=0;
+    const updateProgress=()=>{progress.textContent=completed+" of "+required+" required decisions recorded";progress.dataset.complete=String(completed===required&&required>0);};
+    add("p","Your vote and membership decision are independent. Opposition does not constitute resignation. Contact the Founder directly with questions. Submitted decisions are permanent.").className="lumen-note";
     const voter = p.votingStatus === "eligible" && hasPermission(p,"votes.cast");
     const founder = p.root === true && p.systemRole === "founder_director";
     const configs = [
@@ -32,42 +45,56 @@ async function render(user) {
       ["lumen2027Membership","Board membership decision",["continue","resign"],true]
     ];
     for (const [name,title,choices,eligible] of configs) {
-      const section = add("section",""); section.style.marginTop="1.25rem";
-      add("h3",title,section);
+      const section=add("section","",decisions);section.className="lumen-decision";
+      const heading=add("div","",section);heading.className="lumen-card-heading";
+      add("span",name==="lumen2027Votes"?"01":"02",heading).className="lumen-number";
+      add("h3",title,heading);
+      add("p",name==="lumen2027Votes"?"Cast your formal vote on the proposed transition.":"Indicate whether you wish to remain on the Board.",section).className="lumen-muted";
       if (!eligible) { add("p","Your current profile is not eligible to cast this vote. Contact the Founder if this is incorrect.",section); continue; }
+      required++;updateProgress();
       const ref = doc(db,name,user.uid);
       const existing = await getDoc(ref);
       if (run !== generation) return;
       if (existing.exists()) {
-        add("p","Recorded: "+labels[existing.data().choice],section); continue;
+        completed++;updateProgress();
+        const receipt=add("div","",section);receipt.className="lumen-receipt";
+        add("span","✓  DECISION RECORDED",receipt);
+        add("strong",labels[existing.data().choice]||"Recorded",receipt);
+        const stamp=existing.data().submittedAt?.toDate?.();
+        if(stamp)add("small",new Intl.DateTimeFormat("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Chicago"}).format(stamp)+" CT",receipt);
+        add("small","Locked · No further action required",receipt);continue;
       }
       if (Date.now() >= deadline) { add("p","Deadline passed — no response recorded.",section); continue; }
-      add("p","Response required — pending.",section);
+      add("span","ACTION REQUIRED",section).className="lumen-pending";
       const form = add("form","",section); form.className="admin-form compact-form";
       const id = name+"-choice";
-      const label = add("label","Select your decision",form); label.htmlFor=id;
-      const select = add("select","",form); select.id=id; select.required=true;
-      const empty = add("option","Choose an option",select); empty.value="";
-      for (const choice of choices) { const o=add("option",labels[choice],select);o.value=choice; }
-      const button=add("button","Submit decision",form);button.type="submit";button.className="primary-button";
+      const group=add("fieldset","",form);group.className="lumen-options";
+      add("legend","Select your decision",group);
+      const descriptions={approve:"Support the proposed restructuring.",oppose:"Vote against the proposal.",abstain:"Record participation without taking a side.",continue:"Remain on the Board and participate in the leadership vote.",resign:"Submit formal notice of voluntary resignation."};
+      for(const choice of choices){
+        const option=add("label","",group);option.className="lumen-option";
+        const radio=add("input","",option);radio.type="radio";radio.name=id;radio.value=choice;radio.required=true;
+        const copy=add("span","",option);add("strong",labels[choice],copy);add("small",descriptions[choice],copy);
+      }
+      const button=add("button",name==="lumen2027Votes"?"Submit vote":"Submit membership decision",form);button.type="submit";button.className="primary-button lumen-submit";
       const status=add("p","",form);status.setAttribute("role","status");
       form.addEventListener("submit",async event=>{
         event.preventDefault();
-        const choice=select.value;
+        const choice=form.querySelector("input:checked")?.value;
         if (!choices.includes(choice) || auth.currentUser?.uid!==user.uid || Date.now()>=deadline) return;
         const message=choice==="resign" ? "I voluntarily submit my resignation from the Board of Directors. This notice will be recorded for administrative processing; my account will not be deleted automatically. Confirm submission?" : "Confirm "+labels[choice]+"? This submission cannot be changed in the portal.";
         if (!window.confirm(message)) return;
-        button.disabled=true; select.disabled=true;
+        button.disabled=true; group.disabled=true;
         try {
           await setDoc(ref,{choice,submittedAt:serverTimestamp()});
           if (run===generation) await render(user);
         } catch(error) {
-          if (run===generation) { status.textContent="Submission not confirmed. Refresh to check whether it was recorded, or contact the Founder. "+(error.code||"");button.disabled=false;select.disabled=false; }
+          if (run===generation) { status.textContent="Submission not confirmed. Refresh to check whether it was recorded, or contact the Founder. "+(error.code||"");button.disabled=false;group.disabled=false; }
         }
       });
     }
     if (!founder || run!==generation) return;
-    const admin=add("section","");admin.style.marginTop="1.5rem";
+    const admin=add("section","");admin.className="lumen-admin";
     add("h3","Founder — response register",admin);
     add("p","Individual responses are visible to the Founder only. Resignation notices require administrative follow-through; no membership or account is automatically revoked.",admin);
     const refresh=add("button","Load / refresh response register",admin);refresh.type="button";refresh.className="secondary-button";
@@ -84,13 +111,21 @@ async function render(user) {
         const names=new Map(roster.docs.map(d=>[d.id,d.data()]));
         const counts={approve:0,oppose:0,abstain:0,continue:0,resign:0};
         for(const record of [...v.values(),...m.values()]) if(record.choice in counts)counts[record.choice]++;
-        add("p","Approve: "+counts.approve+" · Oppose: "+counts.oppose+" · Abstain: "+counts.abstain+" · Continue: "+counts.continue+" · Resign: "+counts.resign,results);
-        const list=add("ul","",results);
+        const metrics=add("div","",results);metrics.className="lumen-metrics";
+        for(const key of Object.keys(counts)){const metric=add("div","",metrics);add("strong",String(counts[key]),metric);add("span",labels[key],metric);}
+        const scroll=add("div","",results);scroll.className="lumen-table-wrap";
+        const table=add("table","",scroll);table.className="lumen-table";
+        const head=add("thead","",table);const hr=add("tr","",head);
+        for(const col of ["Director","Restructuring vote","Membership decision"])add("th",col,hr).scope="col";
+        const list=add("tbody","",table);
         for(const uid of ids){
           const person=names.get(uid);
           const eligible=person?.votingStatus==="eligible"&&hasPermission(person,"votes.cast");
           const vote=v.get(uid), member=m.get(uid);
-          add("li",(person?.fullName||uid)+" — Vote: "+(labels[vote?.choice]||(eligible?"Pending":"Not eligible"))+"; Membership: "+(labels[member?.choice]||"Pending"),list);
+          const row=add("tr","",list);
+          add("th",person?.fullName||uid,row).scope="row";
+          add("td",labels[vote?.choice]||(eligible?"Pending":"Not eligible"),row);
+          add("td",labels[member?.choice]||"Pending",row);
         }
         add("p","These are recorded response totals, not a certified finding of adoption. Apply the governing bylaws and quorum requirements separately.",results);
       }catch(e){results.textContent="Unable to load register: "+(e.code||"unknown error");}finally{refresh.disabled=false;}
