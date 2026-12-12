@@ -30,14 +30,30 @@ async function render(user) {
     const summary=add("div","");summary.className="lumen-summary";
     add("h3","What the proposal changes",summary);
     const changes=add("div","",summary);changes.className="lumen-changes";
-    for(const [title,body] of [["Lumen","Umbrella organization and revised governance and bylaws."],["The Prayer Project","Continues as a dedicated prayer wall."],["Beacon Scholars","Moves under Lumen alongside other applicable initiatives."],["Board leadership","Continuing directors participate in a subsequent leadership election."]]){
+    for(const [title,body] of [["Lumen","Umbrella organization and revised governance and bylaws."],["The Prayer Project","Continues as a dedicated prayer wall."],["Beacon Scholars","Moves under Lumen alongside other applicable initiatives."],["Board leadership","Continuing eligible directors participate in a subsequent leadership election if restructuring is duly authorized."]]){
       const item=add("div","",changes);add("strong",title,item);add("p",body,item);
     }
+    const notices=add("section","");notices.className="lumen-summary";
+    notices.setAttribute("aria-labelledby","lumen-required-notices-heading");
+    add("p","MANDATORY DIRECTOR NOTICES · REQUIRED READING",notices).className="lumen-pending";
+    add("h3","Governance and transition obligations",notices).id="lumen-required-notices-heading";
+    const noticeGrid=add("div","",notices);noticeGrid.className="lumen-changes";
+    for(const [title,body] of [
+      ["01 · Required responses","Eligible directors must submit the restructuring ballot, and all current directors must submit a separate continued-service decision, by January 30, 2027 at 11:59 PM Central Time. An opposing vote, abstention or nonresponse does not constitute resignation. If you cannot submit, contact the Founder promptly for an authorized alternative."],
+      ["02 · Subsequent leadership election","If the restructuring receives the necessary authorization, continuing eligible directors must participate in a separate leadership election. Existing titles do not automatically transfer. Election offices, nominations, procedure and deadline will be communicated separately; no election date has been established."],
+      ["03 · Authority and separate approvals","The initial ballot concerns proceeding with the restructuring. It does not itself adopt proposed bylaws, amend the legal name, appoint leaders or establish new executive powers. Existing governing instruments remain controlling until duly changed; required approvals, filings and effective dates must be documented separately."],
+      ["04 · Confidentiality and records","Protect Board deliberations, individual responses, applicant and reference information, and organizational records. Retain authorized records, disclose relevant conflicts of interest and follow applicable recusal procedures. Confidentiality does not restrict lawful reporting or legitimate oversight."],
+      ["05 · Program continuity","The proposed Lumen Foundation umbrella retains The Prayer Project as its prayer-wall initiative and Beacon Scholars as a distinct educational initiative. Preserve current commitments, selection integrity and applicant confidentiality. Beacon references remain due January 15, 2027, subject to authorized individual exceptions."],
+      ["06 · Volunteer service and handover","Board, executive, staff and other roles remain unpaid volunteer service until further notice. Resignations require administrative follow-through and documented effective dates. Continue authorized duties and protect records until any approved handover or access change takes effect."]
+    ]){
+      const item=add("div","",noticeGrid);add("strong",title,item);add("p",body,item);
+    }
+    add("p","These notices are required reading, not additional ballots or acknowledgments. The two decision cards below remain the only current portal submissions for this restructuring.",notices).className="lumen-note";
     const progress=add("div","");progress.className="lumen-progress";progress.setAttribute("role","status");
     const decisions=add("div","");decisions.className="lumen-decisions";
     let completed=0, required=0;
     const updateProgress=()=>{progress.textContent=completed+" of "+required+" required decisions recorded";progress.dataset.complete=String(completed===required&&required>0);};
-    add("p","Your vote and membership decision are independent. Opposition does not constitute resignation. Contact the Founder directly with questions. Submitted decisions are permanent.").className="lumen-note";
+    add("p","Your vote and membership decision are independent. Opposition, abstention or nonresponse does not constitute resignation. Contact the Founder directly with questions. Submitted decisions are permanent in this portal.").className="lumen-note";
     const voter = p.votingStatus === "eligible" && hasPermission(p,"votes.cast");
     const founder = p.root === true && p.systemRole === "founder_director";
     const configs = [
@@ -70,7 +86,7 @@ async function render(user) {
       const id = name+"-choice";
       const group=add("fieldset","",form);group.className="lumen-options";
       add("legend","Select your decision",group);
-      const descriptions={approve:"Support the proposed restructuring.",oppose:"Vote against the proposal.",abstain:"Record participation without taking a side.",continue:"Remain on the Board and participate in the leadership vote.",resign:"Submit formal notice of voluntary resignation."};
+      const descriptions={approve:"Support the proposed restructuring.",oppose:"Vote against the proposal.",abstain:"Record participation without taking a side.",continue:"Remain on the Board and participate in the subsequent leadership election if the restructuring is duly authorized.",resign:"Submit formal notice of voluntary resignation."};
       for(const choice of choices){
         const option=add("label","",group);option.className="lumen-option";
         const radio=add("input","",option);radio.type="radio";radio.name=id;radio.value=choice;radio.required=true;
